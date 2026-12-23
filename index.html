@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nazuna</title>
+  <style>
+    :root {
+      --bg-image: url("https://i.imgur.com/khpi9iA.png");
+      --bg-base: #0b0c10;
+      --sidebar-bg: rgba(15, 16, 22, 0.88);
+      --chat-bg: rgba(11, 12, 17, 0.72);
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-hover: rgba(255, 255, 255, 0.11);
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #e9ecf5;
+      --muted: #9aa0b4;
+      --accent-pink: #ff4fa3;
+      --accent-blue: #4ea8ff;
+      --user-bubble: linear-gradient(135deg, #2b2f42, #3b2a4a);
+      --user-border: rgba(255, 79, 163, 0.35);
+    }
+
+    body[data-theme="blue"] { --user-bubble: linear-gradient(135deg, #1d3557, #274c77); --user-border: rgba(78, 168, 255, 0.45); }
+    body[data-theme="emerald"] { --user-bubble: linear-gradient(135deg, #163832, #235347); --user-border: rgba(52, 211, 153, 0.45); }
+    body[data-theme="sunset"] { --user-bubble: linear-gradient(135deg, #4a1c2f, #5c2b29); --user-border: rgba(251, 146, 60, 0.45); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body { height: 100%; background: var(--bg-base); color: var(--text); overflow: hidden; }
+
+    .layout {
+      display: flex;
+      height: 100dvh;
+      width: 100%;
+      background:
+        linear-gradient(180deg, rgba(11, 12, 16, 0.65), rgba(11, 12, 16, 0.86)),
+        var(--bg-image) center / cover no-repeat fixed;
+      position: relative;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--sidebar-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 10px;
+      z-index: 20;
+      transition: width 0.22s ease, padding 0.22s ease, transform 0.24s ease;
+      overflow: hidden;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      padding: 0;
+      border-right: none;
+    }
+
+    .sidebar-inner {
+      width: 259px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px 14px;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+      color: #f3f5fb;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--surface-hover); color: var(--text); }
+    .icon-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .nav-item:hover { background: var(--surface-hover); }
+    .nav-item svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+
+    .search-box { display: none; padding: 4px 6px 8px; }
+    .search-box.open { display: block; }
+    .search-box input {
+      width: 100%;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 16px 14px 6px;
+    }
+
+    .recents {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 0 2px;
+    }
+
+    .recent-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13.5px;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .recent-btn:hover, .recent-btn.active { background: var(--surface-hover); }
+    .recent-empty { font-size: 13px; color: var(--muted); padding: 8px 14px; }
+
+    /* Bottom Account */
+    .account-area {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .auth-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .auth-btn.primary {
+      background: linear-gradient(135deg, rgba(255, 79, 163, 0.28), rgba(78, 168, 255, 0.28));
+      border-color: rgba(255, 79, 163, 0.45);
+    }
+
+    .account-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-pink), var(--accent-blue));
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .account-info { flex: 1; min-width: 0; }
+    .account-name { font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Main Column */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--chat-bg);
+      backdrop-filter: blur(6px);
+      min-width: 0;
+    }
+
+    .topbar {
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-pink); }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      scroll-behavior: smooth;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 560px;
+      padding: 16px;
+    }
+    .empty-state h1 {
+      font-size: clamp(28px, 4.5vw, 40px);
+      font-weight: 500;
+      background: linear-gradient(90deg, #f3f5fb, var(--accent-pink), var(--accent-blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .empty-state p { color: var(--muted); font-size: 15px; margin-bottom: 20px; }
+
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    .chip {
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chip:hover { background: var(--surface-hover); }
+
+    .msg {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg.user { align-items: flex-end; }
+    .msg.ai { align-items: flex-start; }
+
+    .bubble-user {
+      background: var(--user-bubble);
+      border: 1px solid var(--user-border);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 20px 20px 6px 20px;
+      max-width: 78%;
+      font-size: 15px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .bubble-ai {
+      color: var(--text);
+      font-size: 15.5px;
+      line-height: 1.68;
+      white-space: pre-wrap;
+      padding: 4px 2px;
+    }
+
+    .msg-img {
+      max-width: 280px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+      display: block;
+      border: 1px solid var(--border);
+    }
+
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-top: 2px;
+    }
+    .msg-actions .icon-btn { width: 32px; height: 32px; }
+    .msg-actions .icon-btn.active { color: var(--accent-pink); background: rgba(255, 79, 163, 0.14); }
+    .msg-actions .icon-btn.copied { color: #34d399; }
+
+    /* Composer */
+    .composer-wrap { padding: 8px 24px 20px; }
+    .composer-inner { max-width: 780px; margin: 0 auto; }
+
+    .preview-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+      width: fit-content;
+    }
+    .preview-bar.show { display: flex; }
+    .preview-bar img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
+
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(24, 26, 36, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 8px 6px 10px;
+    }
+    .composer:focus-within { border-color: rgba(255, 79, 163, 0.5); }
+
+    .composer input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 15px;
+      padding: 6px 4px;
+    }
+    .composer input::placeholder { color: var(--muted); }
+
+    .send-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: #e9ecf5;
+      color: #0b0c10;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .send-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 390px;
+      background: #141620;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { font-size: 18px; font-weight: 500; }
+    .modal input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .modal-row { display: flex; gap: 8px; }
+    .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .theme-btn {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .scrim { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 15; }
+    @media (max-width: 760px) {
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 280px; padding: 14px 10px; transform: translateX(-100%); }
+      .sidebar.collapsed { width: 280px; padding: 14px 10px; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .scrim.open { display: block; }
+      .messages, .composer-wrap { padding-left: 14px; padding-right: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="scrim" id="scrim"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <div class="sidebar-top">
+          <span class="brand">Nazuna</span>
+          <button class="icon-btn" id="sidebarToggle" title="Toggle sidebar">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+        </div>
+
+        <button class="nav-item" id="newChatBtn">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>New chat</span>
+        </button>
+
+        <button class="nav-item" id="searchToggleBtn">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search chats</span>
+        </button>
+        <div class="search-box" id="searchBox">
+          <input type="text" id="searchInput" placeholder="Search recent chats..." />
+        </div>
+
+        <button class="nav-item" id="customizeBtn">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Customize</span>
+        </button>
+
+        <button class="nav-item" id="libraryBtn">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="14" x2="13" y2="14"/></svg>
+          <span>Library</span>
+        </button>
+
+        <div class="section-title">Recent</div>
+        <div class="recents" id="recents"><div class="recent-empty">No chats yet</div></div>
+
+        <div class="account-area" id="accountArea"></div>
+      </div>
+    </aside>
+
+    <section class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="topToggle" title="Toggle sidebar">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+          <div class="badge"><span class="dot"></span><span>Nazuna</span></div>
+        </div>
+        <div class="topbar-right">
+          <button class="icon-btn" id="exportBtn" title="Export chat">
+            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="messages" id="messages"></main>
+
+      <div class="composer-wrap">
+        <div class="composer-inner">
+          <div class="preview-bar" id="previewBar">
+            <img id="previewImg" src="" alt="Preview" />
+            <span style="font-size:12.5px;color:var(--muted);">Image attached</span>
+            <button class="icon-btn" id="removeImgBtn" title="Remove">✕</button>
+          </div>
+          <form class="composer" id="composer">
+            <input type="file" id="imgInput" accept="image/*" hidden />
+            <button type="button" class="icon-btn" id="attachBtn" title="Attach image">
+              <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <input type="text" id="promptInput" placeholder="Ask Nazuna" autocomplete="off" />
+            <button type="button" class="icon-btn" id="micBtn" title="Voice input">
+              <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+            </button>
+            <button type="submit" class="send-btn" title="Send">
+              <svg viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal">
+      <h2 id="authTitle">Sign in to Nazuna</h2>
+      <input type="text" id="authName" placeholder="Name" />
+      <input type="email" id="authEmail" placeholder="Email" />
+      <div class="modal-row">
+        <button class="auth-btn" id="authCancel">Cancel</button>
+        <button class="auth-btn primary" id="authSave">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customize Modal -->
+  <div class="modal-backdrop" id="customModal">
+    <div class="modal">
+      <h2>Customize Nazuna</h2>
+      <div class="theme-grid">
+        <button class="theme-btn" data-theme="">Default</button>
+        <button class="theme-btn" data-theme="blue">Blue</button>
+        <button class="theme-btn" data-theme="emerald">Emerald</button>
+        <button class="theme-btn" data-theme="sunset">Sunset</button>
+      </div>
+      <input type="url" id="bgInput" placeholder="Wallpaper URL (optional)" />
+      <input type="url" id="apiInput" placeholder="API POST URL returning { reply } (optional)" />
+      <div class="modal-row">
+        <button class="auth-btn" id="customCancel">Close</button>
+        <button class="auth-btn primary" id="customSave">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sidebar = document.getElementById("sidebar");
+    const scrim = document.getElementById("scrim");
+    const messagesEl = document.getElementById("messages");
+    const recentsEl = document.getElementById("recents");
+    const accountArea = document.getElementById("accountArea");
+    const searchBox = document.getElementById("searchBox");
+    const searchInput = document.getElementById("searchInput");
+    const composer = document.getElementById("composer");
+    const promptInput = document.getElementById("promptInput");
+    const attachBtn = document.getElementById("attachBtn");
+    const imgInput = document.getElementById("imgInput");
+    const previewBar = document.getElementById("previewBar");
+    const previewImg = document.getElementById("previewImg");
+    const removeImgBtn = document.getElementById("removeImgBtn");
+    const micBtn = document.getElementById("micBtn");
+
+    let chats = JSON.parse(localStorage.getItem("nazuna_chats") || "[]");
+    let currentId = null;
+    let pendingImg = null;
+    let user = JSON.parse(localStorage.getItem("nazuna_user") || "null");
+    let apiUrl = localStorage.getItem("nazuna_api") || "";
+
+    const savedTheme = localStorage.getItem("nazuna_theme");
+    if (savedTheme) document.body.dataset.theme = savedTheme;
+    const savedBg = localStorage.getItem("nazuna_bg");
+    if (savedBg) document.documentElement.style.setProperty("--bg-image", `url("${savedBg}")`);
+
+    function toggleSidebar() {
+      if (window.innerWidth <= 760) {
+        const open = sidebar.classList.toggle("open");
+        scrim.classList.toggle("open", open);
+      } else {
+        sidebar.classList.toggle("collapsed");
+      }
+    }
+    document.getElementById("sidebarToggle").onclick = toggleSidebar;
+    document.getElementById("topToggle").onclick = toggleSidebar;
+    scrim.onclick = () => { sidebar.classList.remove("open"); scrim.classList.remove("open"); };
+
+    document.getElementById("searchToggleBtn").onclick = () => {
+      searchBox.classList.toggle("open");
+      if (searchBox.classList.contains("open")) searchInput.focus();
+    };
+    searchInput.oninput = () => renderRecents(searchInput.value.trim().toLowerCase());
+
+    function renderAccount() {
+      if (!user) {
+        accountArea.innerHTML = `
+          <button class="auth-btn primary" id="openLogin">Sign in</button>
+          <button class="auth-btn" id="openSignup">Create account</button>
+        `;
+        document.getElementById("openLogin").onclick = () => openAuth("Sign in to Nazuna");
+        document.getElementById("openSignup").onclick = () => openAuth("Create account");
+      } else {
+        const initial = (user.name || "U")[0].toUpperCase();
+        accountArea.innerHTML = `
+          <div class="account-card">
+            <div class="avatar">${initial}</div>
+            <div class="account-info">
+              <div class="account-name">${user.name}</div>
+              <div class="account-sub">${user.email}</div>
+            </div>
+            <button class="icon-btn" id="logoutBtn" title="Sign out">
+              <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </button>
+          </div>
+        `;
+        document.getElementById("logoutBtn").onclick = () => {
+          user = null; localStorage.removeItem("nazuna_user"); renderAccount(); if (!currentId) renderEmpty();
+        };
+      }
+    }
+
+    const authModal = document.getElementById("authModal");
+    function openAuth(title) { document.getElementById("authTitle").textContent = title; authModal.classList.add("open"); }
+    document.getElementById("authCancel").onclick = () => authModal.classList.remove("open");
+    document.getElementById("authSave").onclick = () => {
+      const name = document.getElementById("authName").value.trim() || "Nazuna User";
+      const email = document.getElementById("authEmail").value.trim() || "user@example.com";
+      user = { name, email };
+      localStorage.setItem("nazuna_user", JSON.stringify(user));
+      authModal.classList.remove("open");
+      renderAccount();
+      if (!currentId) renderEmpty();
+    };
+
+    const customModal = document.getElementById("customModal");
+    document.getElementById("customizeBtn").onclick = () => {
+      document.getElementById("bgInput").value = localStorage.getItem("nazuna_bg") || "";
+      document.getElementById("apiInput").value = apiUrl || "";
+      customModal.classList.add("open");
+    };
+    document.getElementById("customCancel").onclick = () => customModal.classList.remove("open");
+    document.querySelectorAll(".theme-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.body.dataset.theme = btn.dataset.theme;
+        localStorage.setItem("nazuna_theme", btn.dataset.theme);
+      };
+    });
+    document.getElementById("customSave").onclick = () => {
+      const bg = document.getElementById("bgInput").value.trim();
+      apiUrl = document.getElementById("apiInput").value.trim();
+      localStorage.setItem("nazuna_api", apiUrl);
+      if (bg) {
+        document.documentElement.style.setProperty("--bg-image", `url("${bg}")`);
+        localStorage.setItem("nazuna_bg", bg);
+      }
+      customModal.classList.remove("open");
+    };
+
+    function saveChats() { localStorage.setItem("nazuna_chats", JSON.stringify(chats)); }
+    function renderRecents(filter = "") {
+      recentsEl.innerHTML = "";
+      const list = filter ? chats.filter(c => c.title.toLowerCase().includes(filter)) : chats;
+      if (!list.length) { recentsEl.innerHTML = `<div class="recent-empty">No chats yet</div>`; return; }
+      list.forEach(c => {
+        const b = document.createElement("button");
+        b.className = `recent-btn ${c.id === currentId ? "active" : ""}`;
+        b.textContent = c.title;
+        b.onclick = () => { loadChat(c.id); sidebar.classList.remove("open"); scrim.classList.remove("open"); };
+        recentsEl.appendChild(b);
+      });
+    }
+
+    function renderEmpty() {
+      messagesEl.innerHTML = `
+        <div class="empty-state">
+          <h1>Hello${user ? ", " + user.name.split(" ")[0] : ""}</h1>
+          <p>How can Nazuna help today?</p>
+          <div class="chips">
+            <button class="chip" data-prompt="Summarize this in 3 short points">Summarize</button>
+            <button class="chip" data-prompt="Write a clean JavaScript fetch helper">JS fetch helper</button>
+            <button class="chip" data-prompt="Calculate 256 * 14">Math</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function loadChat(id) {
+      const chat = chats.find(c => c.id === id);
+      if (!chat) return;
+      currentId = id;
+      messagesEl.innerHTML = "";
+      chat.messages.forEach(m => appendMsg(m.text, m.role, m.image));
+      renderRecents(searchInput.value.trim().toLowerCase());
+    }
+
+    function appendMsg(text, role, image = null) {
+      const empty = messagesEl.querySelector(".empty-state");
+      if (empty) empty.remove();
+      const row = document.createElement("div");
+      row.className = `msg ${role}`;
+
+      if (role === "user") {
+        const b = document.createElement("div");
+        b.className = "bubble-user";
+        if (image) { const img = document.createElement("img"); img.src = image; img.className = "msg-img"; b.appendChild(img); }
+        if (text) b.appendChild(document.createTextNode(text));
+        row.appendChild(b);
+      } else {
+        const b = document.createElement("div");
+        b.className = "bubble-ai";
+        b.textContent = text;
+        row.appendChild(b);
+
+        const bar = document.createElement("div");
+        bar.className = "msg-actions";
+        bar.innerHTML = `
+          <button class="icon-btn" data-act="like" title="Good response"><svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg></button>
+          <button class="icon-btn" data-act="dislike" title="Bad response"><svg viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg></button>
+          <button class="icon-btn" data-act="copy" title="Copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          <button class="icon-btn" data-act="speak" title="Listen"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+          <button class="icon-btn" data-act="delete" title="Delete"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        `;
+        row.appendChild(bar);
+      }
+
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    async function replyFor(text, image) {
+      if (apiUrl) {
+        try {
+          const r = await fetch(apiUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt: text, image }) });
+          const d = await r.json();
+          if (d.reply) return d.reply;
+        } catch { return "Couldn't reach the configured API endpoint."; }
+      }
+      if (!text && image) return "Image received. Add an API endpoint under Customize for vision replies.";
+      if (/^[\d\s+\-*/().]+$/.test(text)) {
+        try { return String(Function(`"use strict"; return (${text})`)()); } catch {}
+      }
+      return `Got it — "${text}". Configure an API endpoint in Customize for live model responses.`;
+    }
+
+    async function send(preset = null) {
+      const text = (preset ?? promptInput.value).trim();
+      if (!text && !pendingImg) return;
+
+      if (!currentId) {
+        currentId = "c_" + Date.now();
+        chats.unshift({ id: currentId, title: text || "Image chat", messages: [] });
+      }
+      const chat = chats.find(c => c.id === currentId);
+      const img = pendingImg;
+      chat.messages.push({ role: "user", text, image: img });
+      appendMsg(text, "user", img);
+      saveChats(); renderRecents(searchInput.value.trim().toLowerCase());
+
+      promptInput.value = ""; pendingImg = null; previewBar.classList.remove("show"); imgInput.value = "";
+
+      const reply = await replyFor(text, img);
+      chat.messages.push({ role: "ai", text: reply });
+      appendMsg(reply, "ai");
+      saveChats();
+    }
+
+    composer.onsubmit = e => { e.preventDefault(); send(); };
+    messagesEl.onclick = e => {
+      const chip = e.target.closest(".chip");
+      if (chip) return send(chip.dataset.prompt);
+      const btn = e.target.closest(".icon-btn");
+      if (!btn) return;
+      const row = btn.closest(".msg");
+      const text = row.querySelector(".bubble-ai")?.textContent || "";
+      const act = btn.dataset.act;
+      if (act === "like" || act === "dislike") {
+        row.querySelectorAll('[data-act="like"], [data-act="dislike"]').forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      } else if (act === "copy") {
+        navigator.clipboard?.writeText(text);
+        btn.classList.add("copied");
+        setTimeout(() => btn.classList.remove("copied"), 1000);
+      } else if (act === "speak" && "speechSynthesis" in window) {
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      } else if (act === "delete") {
+        row.remove();
+      }
+    };
+
+    document.getElementById("newChatBtn").onclick = () => { currentId = null; renderEmpty(); renderRecents(); };
+    document.getElementById("libraryBtn").onclick = () => {
+      const count = chats.reduce((n, c) => n + c.messages.filter(m => m.image).length, 0);
+      alert(`Saved chats: ${chats.length} • Images: ${count}`);
+    };
+    document.getElementById("exportBtn").onclick = () => {
+      const chat = chats.find(c => c.id === currentId);
+      if (!chat) return;
+      const out = chat.messages.map(m => `${m.role.toUpperCase()}: ${m.text || "[Image]"}`).join("\n\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([out], { type: "text/plain" }));
+      a.download = "nazuna-chat.txt";
+      a.click();
+    };
+
+    attachBtn.onclick = () => imgInput.click();
+    imgInput.onchange = e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => { pendingImg = r.result; previewImg.src = pendingImg; previewBar.classList.add("show"); };
+      r.readAsDataURL(file);
+    };
+    removeImgBtn.onclick = () => { pendingImg = null; imgInput.value = ""; previewBar.classList.remove("show"); };
+
+    micBtn.onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Voice input isn't supported in this browser.");
+      const rec = new SR();
+      rec.onresult = ev => { promptInput.value = ev.results[0][0].transcript; };
+      rec.start();
+    };
+
+    renderAccount(); renderRecents(); renderEmpty();
+  </script>
+</body>
+</html>
